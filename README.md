@@ -1,29 +1,46 @@
-# Margin Note
+# PDF Notebook
 
-Margin Note is a desktop PDF reading and note-taking application built with Electron, React, TypeScript, and Vite.
+PDF Notebook is a desktop PDF reading, highlighting, and note-taking app built with Electron, React, TypeScript, and Vite.
 
-The current implementation supports:
+It is designed for a local desktop workflow:
 
-- Opening local PDF files through a native desktop dialog
-- Rendering PDFs page by page with zoom and page navigation
-- Writing page-specific notes in a dedicated editor pane
-- Creating inline highlight regions directly on top of the rendered PDF page
-- Attaching notes to individual highlights and exporting those highlights back onto the PDF pages
-- Saving note drafts beside the source file as `filename.notes.json`
-- Autosaving note drafts while you work
-- Tracking recent files and restoring the last reading session on launch
-- Exporting a new PDF copy with a notes appendix as `filename.annotated.pdf`
+- open a PDF from disk
+- read it page by page with zoom controls
+- create inline highlight regions directly on the page
+- attach notes to pages and individual highlights
+- autosave your draft beside the source PDF
+- export a separate annotated PDF copy with a notes appendix
 
-## Stack
+Note: the user-facing app name is PDF Notebook. Some internal package metadata and compatibility file names still use the older Margin Note identifier.
 
-- Electron for the desktop shell and file system access
+## Features
+
+- Native file picker for opening local PDF files
+- Page navigation and zoom while reading
+- Page-specific notes stored with the current document draft
+- Drag-to-highlight annotations placed on top of the rendered PDF page
+- Highlight note text for inline annotations
+- Multiple persisted highlight colors: amber, blue, green, and rose
+- Autosave for notes and annotations while you work
+- Recent document history and last-session restore
+- Annotated PDF export to a separate output file
+
+## Tech Stack
+
+- Electron for the desktop shell and filesystem access
 - React for the renderer UI
-- Vite for the frontend build and dev server
-- `pdfjs-dist` for PDF rendering
-- `pdf-lib` for exporting annotated PDF copies
-- `electron-builder` for desktop packaging
+- TypeScript across renderer and desktop code
+- Vite for local development and renderer bundling
+- pdfjs-dist for PDF loading and rendering
+- pdf-lib for PDF export with annotation overlays and appendix pages
+- electron-builder for packaging the desktop app
 
-## Development
+## Requirements
+
+- Node.js with npm available in your shell
+- A local PDF file to open in the app
+
+## Getting Started
 
 Install dependencies:
 
@@ -31,19 +48,90 @@ Install dependencies:
 npm install
 ```
 
-Run the desktop app in development:
+Start the app in development mode:
 
 ```bash
 npm run dev
 ```
 
-Build the renderer and Electron processes:
+This starts the Vite renderer dev server and then launches Electron once the renderer is ready.
+
+## How To Use The App
+
+1. Start the app with `npm run dev` or launch a packaged build.
+2. Open a local PDF through the app's file picker.
+3. Move through the document with the page navigation controls.
+4. Adjust zoom as needed while reviewing each page.
+5. Write page-level notes in the notes pane.
+6. Create a highlight by dragging over an area on the rendered page.
+7. Choose a highlight color and add note text for that annotation.
+8. Continue working; drafts are autosaved beside the source PDF.
+9. Export an annotated PDF when you want a shareable output.
+
+## Saved Files And Persistence
+
+PDF Notebook writes two kinds of data:
+
+- Draft notes are saved next to the source PDF as `filename.notes.json`.
+- Exported annotated copies are written next to the source PDF as `filename.annotated.pdf`.
+
+The draft JSON stores:
+
+- page notes
+- inline highlight geometry
+- highlight color
+- highlight note text
+- basic source document metadata
+
+Session state is stored in Electron user data so the app can remember:
+
+- recently opened PDFs
+- the last opened document
+- the last viewed page
+- the previous zoom level
+- panel collapse state
+
+Export never mutates the original PDF. A separate annotated copy is always created.
+
+## Development Commands
+
+Install dependencies:
+
+```bash
+npm install
+```
+
+Run the renderer and Electron shell for development:
+
+```bash
+npm run dev
+```
+
+Build both the renderer and Electron entry points:
 
 ```bash
 npm run build
 ```
 
-Run the automated Electron smoke test against a local PDF:
+Build only the renderer:
+
+```bash
+npm run build:renderer
+```
+
+Build only the Electron main and preload scripts:
+
+```bash
+npm run build:electron
+```
+
+Run ESLint across the project:
+
+```bash
+npm run lint
+```
+
+Run the Electron smoke test against a local PDF:
 
 ```bash
 npm run smoke:test -- "C:\path\to\file.pdf"
@@ -55,20 +143,27 @@ Create a packaged desktop build:
 npm run dist
 ```
 
+## Build And Packaging Notes
+
+- `npm run build` outputs the renderer bundle and compiled Electron files used by the desktop shell.
+- `npm run dist` runs the build first and then packages the app with electron-builder.
+- The current packaging configuration targets Windows with an NSIS installer.
+- Packaged output is written to the `release/` directory.
+
 ## Project Layout
 
-- `electron/main.ts`: Electron window creation, native dialogs, draft saving, PDF export
-- `electron/preload.ts`: safe renderer bridge exposed as `window.desktopApi`
-- `src/App.tsx`: main UI and note-taking workflow
-- `src/lib/pdf.ts`: `pdf.js` loading and page rendering helpers
-- `src/lib/desktop-api.ts`: renderer-side types for the Electron bridge
+- `electron/main.ts`: Electron window lifecycle, native dialogs, draft persistence, session persistence, and PDF export
+- `electron/preload.ts`: safe bridge exposed to the renderer as `window.desktopApi`
+- `src/App.tsx`: main reading, annotation, and note-taking workflow
+- `src/lib/pdf.ts`: PDF.js document loading and page rendering helpers
+- `src/lib/desktop-api.ts`: shared renderer-side API types and wrappers
+- `scripts/electron-smoke-test.cjs`: smoke test entry for launching Electron against a local PDF
 
-## Storage Behavior
+## PDF Rendering Notes
 
-- Draft notes and highlight geometry are stored as JSON next to the source PDF so they can be reopened and edited later.
-- App session state is stored in the Electron user data directory to keep recent files and restore the last opened document, page, and zoom level.
-- Export creates a separate PDF copy rather than mutating the source file.
+- The app uses `pdfjs-dist` for rendering and includes decoder assets under `public/pdfjs/wasm`.
+- Those assets are required for some scanned or image-heavy PDFs that rely on PDF.js decoder support.
 
-## Current Scope
+## Current Workflow Summary
 
-Highlights are rendered back onto the exported PDF pages and the export still includes a notes appendix for readable summaries.
+PDF Notebook currently focuses on a desktop-first editing flow where your working draft stays beside the PDF, your last session is restored automatically, and exported annotations are written into a separate PDF copy with an appendix for readable notes.
