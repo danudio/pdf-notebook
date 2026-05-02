@@ -1,0 +1,84 @@
+:root {
+  --canvas: #efe7dc;
+  --ink: #1f1811;
+  --muted-ink: #6f6254;
+  --accent-ink: #9a4a2a;
+  --grain: rgba(77, 61, 46, 0.06);
+  font-family: 'Aptos', 'Segoe UI Variable', 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--ink);
+  background:
+    radial-gradient(circle at top left, rgba(217, 110, 65, 0.26), transparent 24%),
+    radial-gradient(circle at top right, rgba(32, 62, 84, 0.22), transparent 20%),
+    linear-gradient(180deg, #fbf4ea, #efe4d3 54%, #e2d2bc);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100vh;
+}
+
+body {
+  margin: 0;
+  background:
+    linear-gradient(90deg, transparent 0, transparent calc(100% - 1px), var(--grain) 100%),
+    radial-gradient(circle at center, rgba(255, 255, 255, 0.3), transparent 55%);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.55;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: radial-gradient(circle at center, black 35%, transparent 85%);
+}
+
+#root {
+  position: relative;
+}
+
+button,
+input,
+textarea {
+  font: inherit;
+}
+
+h1,
+h2 {
+  font-family: 'Iowan Old Style', 'Palatino Linotype', 'Book Antiqua', serif;
+  color: var(--ink);
+}
+
+h1 {
+  font-size: clamp(2.6rem, 4vw, 4.5rem);
+  line-height: 0.98;
+  letter-spacing: -0.05em;
+  margin: 0 0 14px;
+}
+
+h2 {
+  font-size: clamp(1.35rem, 2vw, 1.75rem);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: inherit;
+}
