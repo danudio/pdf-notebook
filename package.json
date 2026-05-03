@@ -3,6 +3,7 @@
   "productName": "Margin Note",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
   "type": "module",
   "main": "dist-electron/electron/main.js",
   "scripts": {

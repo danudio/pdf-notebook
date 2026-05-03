@@ -167,3 +167,7 @@ npm run dist
 ## Current Workflow Summary
 
 PDF Notebook currently focuses on a desktop-first editing flow where your working draft stays beside the PDF, your last session is restored automatically, and exported annotations are written into a separate PDF copy with an appendix for readable notes.
+
+## License
+
+This project is licensed under the MIT License. See the `LICENSE` file for the full text.
