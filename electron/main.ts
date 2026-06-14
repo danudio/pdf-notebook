@@ -88,6 +88,8 @@ const rendererDevUrl = 'http://localhost:5173'
 const DRAFT_VERSION = 3
 const SESSION_VERSION = 2
 const DEFAULT_ZOOM = 1.14
+const MIN_ZOOM = 0.8
+const MAX_ZOOM = 4.4
 const MAX_RECENT_DOCUMENTS = 8
 const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = 'amber'
 
@@ -246,7 +248,7 @@ function normalizeRecentDocument(document: UpdateSessionRequest): RecentDocument
     draftPath: document.draftPath || getDraftPath(document.pdfPath),
     lastOpenedAt: new Date().toISOString(),
     lastPage: Math.max(1, Math.round(document.lastPage)),
-    zoom: clampNumber(document.zoom || DEFAULT_ZOOM, 0.8, 2.2),
+    zoom: clampNumber(document.zoom || DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM),
   }
 }
 
@@ -299,7 +301,7 @@ async function getSessionState() {
       draftPath: document.draftPath || getDraftPath(document.pdfPath),
       lastOpenedAt: document.lastOpenedAt || new Date().toISOString(),
       lastPage: Math.max(1, Math.round(document.lastPage || 1)),
-      zoom: clampNumber(document.zoom || DEFAULT_ZOOM, 0.8, 2.2),
+      zoom: clampNumber(document.zoom || DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM),
     })
 
     if (dedupedDocuments.length >= MAX_RECENT_DOCUMENTS) {

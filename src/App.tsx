@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
@@ -88,6 +89,8 @@ const PAGE_VIEWPORT_MODES: Array<{
 ]
 
 const DEFAULT_ZOOM = 1.14
+const MIN_ZOOM = 0.8
+const MAX_ZOOM = 4.4
 const AUTOSAVE_DELAY = 1200
 const DEFAULT_HIGHLIGHT_COLOR: HighlightColor = 'amber'
 const HIGHLIGHT_COLOR_ORDER: HighlightColor[] = ['amber', 'blue', 'green', 'rose']
@@ -425,6 +428,11 @@ function App() {
   const pdfDocumentRef = useRef<PDFDocumentProxy | null>(null)
   const isPersistingDraftRef = useRef(false)
   const pendingPersistModeRef = useRef<'manual' | 'auto' | null>(null)
+  const pendingZoomAnchorRef = useRef<{
+    pageNumber: number
+    relativeX: number
+    relativeY: number
+  } | null>(null)
   const latestDraftSnapshotRef = useRef<{
     activeDocument: ActiveDocument | null
     sortedNotes: PageNote[]
@@ -530,6 +538,38 @@ function App() {
     lastSavedRevision,
   }
 
+  function captureZoomAnchor() {
+    const viewerStage = viewerStageRef.current
+    const canvas = canvasRef.current
+
+    if (!viewerStage || !canvas) {
+      pendingZoomAnchorRef.current = null
+      return
+    }
+
+    const stageRect = viewerStage.getBoundingClientRect()
+    const canvasRect = canvas.getBoundingClientRect()
+
+    if (
+      stageRect.width === 0 ||
+      stageRect.height === 0 ||
+      canvasRect.width === 0 ||
+      canvasRect.height === 0
+    ) {
+      pendingZoomAnchorRef.current = null
+      return
+    }
+
+    const stageCenterX = stageRect.left + stageRect.width / 2
+    const stageCenterY = stageRect.top + stageRect.height / 2
+
+    pendingZoomAnchorRef.current = {
+      pageNumber: currentPage,
+      relativeX: clamp((stageCenterX - canvasRect.left) / canvasRect.width, 0, 1),
+      relativeY: clamp((stageCenterY - canvasRect.top) / canvasRect.height, 0, 1),
+    }
+  }
+
   if (navigator.webdriver) {
     window.__marginNoteTestState = {
       currentPage,
@@ -585,12 +625,15 @@ function App() {
     }
 
     function handleWindowKeyDown(event: KeyboardEvent) {
+      const isZoomInShortcut =
+        event.key === '+' || event.code === 'NumpadAdd' || (event.code === 'Equal' && event.shiftKey)
+      const isZoomOutShortcut = event.key === '-' || event.code === 'NumpadSubtract'
+
       if (
         event.defaultPrevented ||
         event.altKey ||
         event.ctrlKey ||
         event.metaKey ||
-        event.shiftKey ||
         isTypingTarget(event.target)
       ) {
         return
@@ -607,6 +650,22 @@ function App() {
           setIsPdfFocusMode(false)
         }
 
+        return
+      }
+
+      if (isZoomInShortcut) {
+        event.preventDefault()
+        handleZoomChange(zoom + 0.1)
+        return
+      }
+
+      if (isZoomOutShortcut) {
+        event.preventDefault()
+        handleZoomChange(zoom - 0.1)
+        return
+      }
+
+      if (event.shiftKey) {
         return
       }
 
@@ -660,7 +719,7 @@ function App() {
     return () => {
       window.removeEventListener('keydown', handleWindowKeyDown)
     }
-  }, [activeDocument, currentPage, isPdfFocusMode])
+  }, [activeDocument, currentPage, isPdfFocusMode, pageViewportMode, zoom])
 
   useEffect(() => {
     if (!activeDocument || pageViewportMode !== 'extend-horizontal' || !paperStackRef.current) {
@@ -752,6 +811,46 @@ function App() {
       renderTask?.cancel()
     }
   }, [activeDocument, currentPage, pageRotation, pageViewportMode, paperStackWidth, pdfDocument, zoom])
+
+  useLayoutEffect(() => {
+    const pendingZoomAnchor = pendingZoomAnchorRef.current
+    const viewerStage = viewerStageRef.current
+    const canvas = canvasRef.current
+
+    if (
+      !pendingZoomAnchor ||
+      pendingZoomAnchor.pageNumber !== currentPage ||
+      !viewerStage ||
+      !canvas
+    ) {
+      return
+    }
+
+    const stageRect = viewerStage.getBoundingClientRect()
+    const canvasRect = canvas.getBoundingClientRect()
+
+    if (
+      stageRect.width === 0 ||
+      stageRect.height === 0 ||
+      canvasRect.width === 0 ||
+      canvasRect.height === 0
+    ) {
+      return
+    }
+
+    const stageCenterX = stageRect.left + stageRect.width / 2
+    const stageCenterY = stageRect.top + stageRect.height / 2
+    const targetX = canvasRect.left + canvasRect.width * pendingZoomAnchor.relativeX
+    const targetY = canvasRect.top + canvasRect.height * pendingZoomAnchor.relativeY
+
+    viewerStage.scrollBy({
+      left: targetX - stageCenterX,
+      top: targetY - stageCenterY,
+      behavior: 'auto',
+    })
+
+    pendingZoomAnchorRef.current = null
+  }, [currentPage, pageViewport.height, pageViewport.width])
 
   useEffect(() => {
     const desktopApi = window.desktopApi
@@ -888,7 +987,7 @@ function App() {
       draftPath: result.draftPath,
     })
     setCurrentPage(nextPage)
-    setZoom(clamp(restoreState?.zoom ?? DEFAULT_ZOOM, 0.8, 2.2))
+    setZoom(clamp(restoreState?.zoom ?? DEFAULT_ZOOM, MIN_ZOOM, MAX_ZOOM))
     setNotesByPage(toNotesMap(result.savedDraft?.notes ?? []))
     setAnnotations(getSortedAnnotations(result.savedDraft?.annotations ?? []))
     setSelectedAnnotationId(null)
@@ -973,11 +1072,19 @@ function App() {
   }
 
   function handleZoomChange(nextZoom: number) {
+    const clampedZoom = clamp(nextZoom, MIN_ZOOM, MAX_ZOOM)
+
+    if (pageViewportMode === 'normal' && clampedZoom === zoom) {
+      return
+    }
+
+    captureZoomAnchor()
+
     if (pageViewportMode !== 'normal') {
       setPageViewportMode('normal')
     }
 
-    setZoom(clamp(nextZoom, 0.8, 2.2))
+    setZoom(clampedZoom)
   }
 
   function handleViewportModeChange(nextMode: PageViewportMode) {
@@ -1610,7 +1717,7 @@ function App() {
                             type="button"
                             className="icon-button"
                             onClick={() => handleZoomChange(zoom - 0.1)}
-                            disabled={zoom <= 0.8}
+                            disabled={zoom <= MIN_ZOOM}
                             aria-label="Zoom out"
                           >
                             <ZoomOut />
@@ -1622,7 +1729,7 @@ function App() {
                             type="button"
                             className="icon-button"
                             onClick={() => handleZoomChange(zoom + 0.1)}
-                            disabled={zoom >= 2.2}
+                            disabled={zoom >= MAX_ZOOM}
                             aria-label="Zoom in"
                           >
                             <ZoomIn />
@@ -1737,6 +1844,34 @@ function App() {
                         onSelectColor={setSelectedHighlightColor}
                         compact
                       />
+
+                      <div
+                        className="viewer-toolbar-segment viewer-toolbar-segment--compact"
+                        role="group"
+                        aria-label="Zoom controls"
+                      >
+                        <button
+                          type="button"
+                          className="icon-button"
+                          onClick={() => handleZoomChange(zoom - 0.1)}
+                          disabled={zoom <= MIN_ZOOM}
+                          aria-label="Zoom out"
+                        >
+                          <ZoomOut />
+                        </button>
+
+                        <span className="zoom-label">{Math.round(zoom * 100)}%</span>
+
+                        <button
+                          type="button"
+                          className="icon-button"
+                          onClick={() => handleZoomChange(zoom + 0.1)}
+                          disabled={zoom >= MAX_ZOOM}
+                          aria-label="Zoom in"
+                        >
+                          <ZoomIn />
+                        </button>
+                      </div>
 
                       <button
                         type="button"
